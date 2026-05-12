@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jumping Cards</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .card {
+            position: absolute;
+            width: 80px;
+            height: 120px;
+            background: linear-gradient(145deg, #fff 0%, #e8e8e8 100%);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3), inset 0 2px 3px rgba(255,255,255,0.8);
+            transition: transform 0.1s;
+            user-select: none;
+        }
+
+        .card:hover {
+            transform: scale(1.1);
+        }
+
+        .card.red {
+            color: #e74c3c;
+        }
+
+        .card.black {
+            color: #2c3e50;
+        }
+
+        .card.clicked {
+            animation: flyAway 0.5s forwards;
+        }
+
+        @keyframes flyAway {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5) rotate(20deg); opacity: 0.8; }
+            100% { transform: scale(0) rotate(180deg); opacity: 0; }
+        }
+
+        .score-board {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(10px);
+            padding: 15px 30px;
+            border-radius: 15px;
+            color: white;
+            font-size: 24px;
+            z-index: 100;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .score-board span {
+            color: #f1c40f;
+            font-weight: bold;
+        }
+
+        .timer {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(10px);
+            padding: 15px 30px;
+            border-radius: 15px;
+            color: white;
+            font-size: 24px;
+            z-index: 100;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .timer span {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+
+        .start-screen, .game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+
+        .start-screen h1, .game-over h1 {
+            color: white;
+            font-size: 60px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px #f1c40f;
+        }
+
+        .start-screen p, .game-over p {
+            color: #ccc;
+            font-size: 20px;
+            margin-bottom: 40px;
+        }
+
+        .btn {
+            padding: 15px 50px;
+            font-size: 24px;
+            background: linear-gradient(145deg, #f1c40f, #f39c12);
+            border: none;
+            border-radius: 30px;
+            color: #1a1a2e;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            box-shadow: 0 5px 20px rgba(241,196,15,0.4);
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px rgba(241,196,15,0.6);
+        }
+
+        .final-score {
+            color: white;
+            font-size: 30px;
+            margin: 20px 0;
+        }
+
+        .final-score span {
+            color: #f1c40f;
+            font-size: 50px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="start-screen" id="startScreen">
+        <h1>🃏 Jumping Cards</h1>
+        <p>Click the cards before they disappear!</p>
+        <button class="btn" onclick="startGame()">Play</button>
+    </div>
+
+    <div class="game-over hidden" id="gameOver">
+        <h1>Game Over!</h1>
+        <p class="final-score">Score: <span id="finalScore">0</span></p>
+        <button class="btn" onclick="startGame()">Play Again</button>
+    </div>
+
+    <div class="score-board">Score: <span id="score">0</span></div>
+    <div class="timer">Time: <span id="timer">60</span>s</div>
+
+    <div class="game-container" id="gameContainer"></div>
+
+    <script>
+        const suits = ['♠', '♥', '♦', '♣'];
+        const values = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+        let score = 0;
+        let timeLeft = 60;
+        let gameInterval;
+        let cardInterval;
+        let cards = [];
+
+        function startGame() {
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOver').classList.add('hidden');
+            score = 0;
+            timeLeft = 60;
+            updateScore();
+            updateTimer();
+            clearInterval(gameInterval);
+            clearInterval(cardInterval);
+            
+            const container = document.getElementById('gameContainer');
+            container.innerHTML = '';
+            cards = [];
+
+            gameInterval = setInterval(() => {
+                timeLeft--;
+                updateTimer();
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+
+            cardInterval = setInterval(spawnCard, 800);
+            spawnCard();
+        }
+
+        function spawnCard() {
+            const container = document.getElementById('gameContainer');
+            const card = document.createElement('div');
+            card.className = 'card';
+            
+            const suit = suits[Math.floor(Math.random() * suits.length)];
+            const value = values[Math.floor(Math.random() * values.length)];
+            card.textContent = value + suit;
+            
+            if (suit === '♥' || suit === '♦') {
+                card.classList.add('red');
+            } else {
+                card.classList.add('black');
+            }
+
+            const x = Math.random() * (window.innerWidth - 100);
+            const y = Math.random() * (window.innerHeight - 150);
+            card.style.left = x + 'px';
+            card.style.top = y + 'px';
+
+            const duration = 2 + Math.random() * 2;
+            const xMove = (Math.random() - 0.5) * 200;
+            const yMove = (Math.random() - 0.5) * 200;
+
+            card.animate([
+                { transform: 'translate(0, 0)' },
+                { transform: `translate(${xMove}px, ${yMove}px)` }
+            ], {
+                duration: duration * 1000,
+                iterations: 1,
+                easing: 'ease-in-out'
+            });
+
+            card.onclick = () => {
+                card.classList.add('clicked');
+                score += 10;
+                updateScore();
+                setTimeout(() => card.remove(), 500);
+            };
+
+            container.appendChild(card);
+            cards.push(card);
+
+            setTimeout(() => {
+                if (card.parentNode) {
+                    card.remove();
+                    cards = cards.filter(c => c !== card);
+                }
+            }, 2500);
+        }
+
+        function updateScore() {
+            document.getElementById('score').textContent = score;
+        }
+
+        function updateTimer() {
+            document.getElementById('timer').textContent = timeLeft;
+        }
+
+        function endGame() {
+            clearInterval(gameInterval);
+            clearInterval(cardInterval);
+            
+            cards.forEach(card => card.remove());
+            
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('gameOver').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
